@@ -127,9 +127,7 @@ button svg{display:block;flex:0 0 auto}
 
 /* barre du haut */
 .top{max-width:1180px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:14px 0 16px}
-.top h1{white-space:nowrap;font:700 17px/1 var(--ui);letter-spacing:.06em;text-transform:uppercase;margin:0;display:flex;align-items:center;gap:10px}
-.top h1 i{width:8px;height:8px;border-radius:2px;background:var(--accent);display:block}
-.top .proj{margin-left:auto;display:flex;gap:2px;align-items:center}
+.top .proj{margin-left:-8px;display:flex;gap:2px;align-items:center}
 .top .status{flex-basis:100%;font-size:13px}
 .app{max-width:1180px;gap:28px}
 
@@ -209,6 +207,17 @@ legend+.textshead .trash{margin-left:0}
 .typesw button+button{border-left:0}
 .typesw button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
 
+/* splitscreen (2 photos) : choix du fond, sens, zone de la photo réglée, copyrights par photo */
+.typesw{display:flex}
+.typesw button{flex:1 1 0}
+#orientSw{margin-top:8px}
+#orientSw button[aria-pressed="true"]{background:var(--soft);color:var(--fg);box-shadow:inset 0 -2px 0 var(--accent)}   /* choix secondaire : un seul aplat jaune */
+#bgSw{margin-bottom:12px}
+.hzone{position:absolute;pointer-events:none;outline:2px dashed var(--accent);outline-offset:-6px;border-radius:4px}
+.copy-row .csym{flex:0 0 auto;align-self:stretch;width:40px;height:auto;min-height:40px;padding:0;border-radius:6px 0 0 6px;border:1px solid var(--line);border-right:0;background:var(--field);color:var(--muted);font:500 18px Arial,sans-serif}
+.copy-row .csym:hover{color:var(--fg)}
+#splitCps .copy-row+.copy-row{margin-top:8px}
+
 /* cases à cocher */
 .check{font-size:14px;margin:12px 0 0}
 .check input{width:16px;height:16px}
@@ -248,7 +257,6 @@ details.fold>.reset,.reset{margin:10px 0 0;padding:4px 0;background:none;color:v
 }
 
 /* ouvert dans AC Visuels (cadre sous la barre « ‹ AC Visuels ») : le nom y est déjà, on ne le répète pas */
-.in-app .top h1{display:none}
 .in-app .top:not(:has(.proj)){display:none}
 .in-app body{padding-top:12px}
 
@@ -264,6 +272,17 @@ details.fold>.reset,.reset{margin:10px 0 0;padding:4px 0;background:none;color:v
 .mini-tools button[hidden]{display:none}
 #miniBold b{font-weight:700}
 
+/* rond (image ronde cerclée de jaune) : ajout, image, interrupteur « Déplacer le rond » */
+.rond-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.tog{margin-left:auto;display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer;user-select:none}
+.tog input{appearance:none;-webkit-appearance:none;margin:0;width:32px;height:18px;border-radius:9px;background:var(--soft);border:1px solid var(--line);position:relative;cursor:pointer;transition:background .15s}
+.tog input::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s}
+.tog input:checked{background:var(--accent);border-color:var(--accent)}
+.tog input:checked::after{transform:translateX(14px);background:var(--accent-ink)}
+.tog:has(input:checked){color:var(--fg)}
+canvas.on-rond{cursor:grab}
+canvas.on-rond.move-rond{cursor:move}
+
 /* l'attribut hidden l'emporte toujours (les boutons sont en display:inline-flex) */
 [hidden]{display:none!important}
 </style>
@@ -277,7 +296,10 @@ details.fold>.reset,.reset{margin:10px 0 0;padding:4px 0;background:none;color:v
     <span class="mini-tools"><button type="button" id="miniUndo" title="Annuler" aria-label="Annuler"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3 2.5 6l3 3"/><path d="M2.5 6H10a3.5 3.5 0 0 1 0 7H7"/></svg></button><button type="button" id="miniRedo" title="Rétablir" aria-label="Rétablir"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 3 3 3-3 3"/><path d="M13.5 6H6a3.5 3.5 0 0 0 0 7h3"/></svg></button><button type="button" id="miniBold" hidden><b>Gras</b></button></span><button type="button" class="up" id="miniUp" aria-label="Revenir au grand aperçu">↑ Agrandir</button></div>
 </div>
 <header class="top">
-  <h1><i></i>News statique</h1>
+  <div class="proj">
+    <button type="button" class="ghost" id="newProj" title="Repartir du modèle de départ (Ctrl+Z pour revenir)">Nouveau</button>
+  </div>
+  <div class="status" id="status3" role="status" aria-live="polite"></div>
 </header>
 
 <main class="app">
@@ -285,17 +307,26 @@ details.fold>.reset,.reset{margin:10px 0 0;padding:4px 0;background:none;color:v
     <div class="canvas-wrap" id="wrap">
       <canvas id="cv" width="1080" height="1440" aria-label="Aperçu de l'image"></canvas>
       <div class="drop" id="drop"><div><strong>Glisse une image ici</strong>ou colle-la (Ctrl+V)</div></div>
+      <div class="hzone" id="hzone" hidden></div>
     </div>
     <div class="stagebar">
-      <details class="help"><summary title="Aide et raccourcis" aria-label="Aide et raccourcis"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M6.4 6.3a1.7 1.7 0 0 1 3.2.6c0 1.1-1.6 1.4-1.6 2.4"/><path d="M8 11.4v.1"/></svg></summary><div class="pop"><p>Sur l'aperçu : glisse pour recadrer, molette ou deux doigts pour zoomer.</p><p>Raccourcis : <b>Ctrl+Z</b> annuler · <b>Ctrl+Maj+Z</b> rétablir.</p></div></details>
+      <details class="help"><summary title="Aide et raccourcis" aria-label="Aide et raccourcis"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M6.4 6.3a1.7 1.7 0 0 1 3.2.6c0 1.1-1.6 1.4-1.6 2.4"/><path d="M8 11.4v.1"/></svg></summary><div class="pop"><p>Sur l'aperçu : glisse pour recadrer, molette ou deux doigts pour zoomer. En split, clique sur une moitié pour choisir sa photo.</p><p>Rond : glisse dedans pour recadrer son image, molette pour zoomer, <b>Alt</b> + glisser (ou « Déplacer le rond ») pour le déplacer.</p><p>Raccourcis : <b>Ctrl+Z</b> annuler · <b>Ctrl+Maj+Z</b> rétablir.</p></div></details>
     </div>
   </section>
 
   <section class="panel">
 
     <fieldset>
-      <legend>Image</legend>
-      <div class="row">
+      <legend id="imgLegend">Image</legend>
+      <div class="typesw" id="bgSw" role="group" aria-label="Fond">
+        <button type="button" data-b="1" aria-pressed="true" title="Une seule photo"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/></svg>1 photo</button>
+        <button type="button" data-b="2" aria-pressed="false" title="Deux photos séparées par un filet jaune"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M8 2.5v11"/></svg>Split · 2 photos</button>
+      </div>
+      <div class="typesw" id="orientSw" role="group" aria-label="Sens du splitscreen" hidden>
+        <button type="button" data-o="h" aria-pressed="false"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M2.5 8h11"/></svg>Horizontal</button>
+        <button type="button" data-o="v" aria-pressed="true"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M8 2.5v11"/></svg>Vertical</button>
+      </div>
+      <div class="row" style="margin-top:12px">
         <button type="button" id="pick" title="Choisir une image"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="10" rx="1.5"/><circle cx="6" cy="6.5" r="1.2"/><path d="m2.5 12 3.5-3.5 2.5 2.5 2-2 3 3"/></svg>Importer</button>
         <input type="file" id="file" accept="image/*" hidden>
       </div>
@@ -332,12 +363,39 @@ details.fold>.reset,.reset{margin:10px 0 0;padding:4px 0;background:none;color:v
         <div class="editor" id="main" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="mainLbl" spellcheck="false">james cameron a adoré<br>le film <b>kpop demon hunters</b><br>sur 3 lignes max</div>
       </div>
       <p class="note" id="textNote"></p>
-      <div class="field" style="margin-top:8px">
+      <div class="field" id="splitCps" style="margin-top:8px" hidden>
         <div class="copy-row">
-          <button type="button" id="copySym" title="Ajouter ©" aria-label="Ajouter le symbole copyright"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="8.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12.6 7.6a3.4 3.4 0 1 0 0 4.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
-          <textarea id="copyr" rows="1" autocomplete="off" spellcheck="false" placeholder="Copyright (3 lignes max)"></textarea>
+          <button type="button" class="csym" id="cpSym1" title="Ajouter ©" aria-label="Ajouter le symbole copyright à la photo 1"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="8.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12.6 7.6a3.4 3.4 0 1 0 0 4.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+          <textarea id="cp1" rows="1" autocomplete="off" spellcheck="false" placeholder="Copyright · photo de gauche (2 lignes max)" aria-label="Copyright de la photo 1"></textarea>
+        </div>
+        <div class="copy-row">
+          <button type="button" class="csym" id="cpSym2" title="Ajouter ©" aria-label="Ajouter le symbole copyright à la photo 2"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="8.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12.6 7.6a3.4 3.4 0 1 0 0 4.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+          <textarea id="cp2" rows="1" autocomplete="off" spellcheck="false" placeholder="Copyright · photo de droite (2 lignes max)" aria-label="Copyright de la photo 2"></textarea>
         </div>
       </div>
+      <div class="field" id="copyField" style="margin-top:8px">
+        <div class="copy-row">
+          <button type="button" id="copySym" title="Ajouter ©" aria-label="Ajouter le symbole copyright"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="8.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12.6 7.6a3.4 3.4 0 1 0 0 4.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+          <textarea id="copyr" rows="1" autocomplete="off" spellcheck="false" placeholder="Copyright (2 lignes max)"></textarea>
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset id="rondSet">
+      <legend>Rond</legend>
+      <div class="trashrow"><button type="button" class="trash" id="rondDel" title="Retirer le rond" aria-label="Retirer le rond" hidden><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg></button></div>
+      <button type="button" id="rondAdd"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="5.5"/></svg>Ajouter un rond</button>
+      <div class="rond-row" id="rondTools" hidden>
+        <button type="button" id="rondPick" title="Choisir l'image du rond"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="10" rx="1.5"/><circle cx="6" cy="6.5" r="1.2"/><path d="m2.5 12 3.5-3.5 2.5 2.5 2-2 3 3"/></svg><span id="rondPickTxt">Importer une image</span></button>
+        <input type="file" id="rondFile" accept="image/*" hidden>
+        <label class="tog" title="Activé : glisser déplace le rond. Désactivé : glisser recadre l'image dans le rond (Alt + glisser pour le déplacer)."><input type="checkbox" id="rondMoveSw">Déplacer le rond</label>
+      </div>
+      <div class="join" id="rondUrlRow" style="margin-top:8px" hidden>
+        <input type="url" id="rondUrl" placeholder="ou colle une image (Ctrl+V) ou un lien" inputmode="url" autocomplete="off" aria-label="Lien de l'image du rond">
+        <button type="button" id="rondUrlLoad">Charger</button>
+      </div>
+      <div class="sl" id="rondZoomSl" style="margin-top:12px" hidden><span class="lbl">Zoom</span><output id="o_rzoom">100 %</output><input type="range" id="rondZoom" min="100" max="400" step="0.1" value="100" aria-label="Zoom de l'image du rond"></div>
+      <div class="status" id="rondStatus" role="status" aria-live="polite"></div>
     </fieldset>
 
     <fieldset>
@@ -490,8 +548,8 @@ var CFG = {
            stack: "'stratos','Stratos','Barlow Semi Condensed','Arial Narrow',sans-serif" },
   label: { size: 46, weight: 700, style: 'italic', left: 100, baseline: 1106, color: '#ffffff',
            stack: "'wayfinder-cf','Wayfinder CF','Playfair Display',Georgia,serif" },
-  /* copyright : Arial 15 px, blanc, centré, sous le cadre ; 3 lignes max, interligne 18 px */
-  copy:  { size: 15.2, cx: 540, baseline: 1425, alpha: 0.45, spacing: 0.3, maxW: 1040, maxLines: 3, pitch: 18,
+  /* copyright : Arial 15 px, blanc, centré, sous le cadre ; 2 lignes max (demande du 08/12/2026, comme en split), interligne 18 px */
+  copy:  { size: 15.2, cx: 540, baseline: 1425, alpha: 0.45, spacing: 0.3, maxW: 1040, maxLines: 2, pitch: 18,
            stack: "Arial,'Helvetica Neue',Helvetica,'Liberation Sans',sans-serif" }
 };
 
@@ -505,16 +563,130 @@ var $ = function(id){ return document.getElementById(id); };
 var cv = $('cv'), ctx = cv.getContext('2d');
 var frame = new Image(), frameReady = false;
 var logo = new Image(), logoReady = false;
-var photo = null, view = { zoom:1, px:0.5, py:0.5 };
+/* photos : pics[0] = la photo (ou la 1re du split), pics[1] = la 2e photo du split */
+function freshView(){ return { zoom:1, px:0.5, py:0.5 }; }
+var pics = [ { photo:null, view:freshView() }, { photo:null, view:freshView() } ];
 var queued = false;
 function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
 function mk(w,h){ var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 
-function extent(){
-  if (!photo) return null;
-  var iw = photo.naturalWidth || photo.width, ih = photo.naturalHeight || photo.height;
-  var s = Math.max(W/iw, H/ih) * view.zoom;
-  return { ex: Math.max(0, iw*s - W), ey: Math.max(0, ih*s - H), s:s, iw:iw, ih:ih };
+/* ---------- Splitscreen : 2 photos séparées par un filet jaune (même rendu que la slide split du Carrousel narratif) ----------
+   split = false : une seule photo (comme avant) ; vertical par défaut (gauche | droite), horizontal = haut / bas. */
+var SPLIT = {
+  line: 4,   /* filet jaune plein de 4 px (x 538-541 ou y 718-721) : deux moitiés identiques de 538 / 718 px */
+  /* copyright d'une photo (même police et opacité que le copyright normal), comme le carrousel :
+     vertical = centré en bas de sa moitié, ligne de base 1425 ;
+     horizontal = lu de bas en haut, contre le bord droit (le texte est calé à gauche), centré sur la hauteur de sa photo, encre à 18 px du bord */
+  copy: { edge:18, capH:10.9, maxLines:2, margin:20 }
+};
+var split = false, orient = 'v', tgt = 1;
+var FULL = { x:0, y:0, w:W, h:H };
+/* zones des deux photos et du filet */
+function splitBoxes(o){
+  var L = SPLIT.line; o = o || orient;
+  if (o === 'v'){ var w = (W - L)/2; return [ { x:0, y:0, w:w, h:H }, { x:w + L, y:0, w:w, h:H }, { x:w, y:0, w:L, h:H } ]; }
+  var h = (H - L)/2; return [ { x:0, y:0, w:W, h:h }, { x:0, y:h + L, w:W, h:h }, { x:0, y:h, w:W, h:L } ];
+}
+/* photo réglée (celle qu'on recadre) et sa zone */
+function P(){ return pics[split ? tgt-1 : 0]; }
+function curBox(){ return split ? splitBoxes()[tgt-1] : FULL; }
+function anyPhoto(){ return !!(pics[0].photo || (split && pics[1].photo)); }
+
+/* ---------- Rond : petite image ronde cerclée de jaune, posée sur la photo (ajout des CM, décembre 2026) ----------
+   Pas de PSD : mesures prises sur 3 visuels publiés, ramenés à 1080 px de large. Taille fixe, seule la position change.
+   Pas en split pour l'instant (les 2 ronds du split 2 photos viendront plus tard). */
+var ROND = {
+  d: 390,      /* diamètre extérieur, contour compris (≈ 390 px mesurés sur les visuels publiés) */
+  ring: 6,     /* contour jaune : 60 % des ≈ 10 px mesurés, arrondi à 2 px près (demande du 08/12/2026) ; pas d'ombre */
+  margin: 30,  /* écart minimum avec les bords de l'image */
+  start: [815, 790]   /* centre de départ, en bas à droite : moyenne des visuels publiés */
+};
+/* on : rond ajouté (noir tant qu'il n'a pas d'image) ; photo : son image */
+function freshRond(){ return { on:false, photo:null, view:freshView(), x:ROND.start[0], y:ROND.start[1] }; }
+var rond = freshRond();
+function rondOn(){ return rond.on && !split; }
+/* zone de l'image dans le rond : elle déborde de 1 px sous le contour jaune (pas de liseré entre les deux) */
+function rondBox(){ var r = ROND.d/2 - ROND.ring + 1; return { x:rond.x - r, y:rond.y - r, w:2*r, h:2*r }; }
+/* garde le rond dans l'image et à l'écart du logo ticket (52 × 71 px) */
+function rondClamp(x, y){
+  var R = ROND.d/2, m = ROND.margin;
+  x = clamp(x, R + m, W - R - m); y = clamp(y, R + m, H - R - m);   /* peut passer sous les textes (ils sont dessinés par-dessus) */
+  if (x + R > LOGO.x - 20) y = Math.max(y, LOGO.y + 71 + 20 + R);
+  return [Math.round(x), Math.round(y)];
+}
+function rondMove(x, y){
+  var p = rondClamp(x, y);
+  if (p[0] === rond.x && p[1] === rond.y) return;
+  rond.x = p[0]; rond.y = p[1]; schedule(true);
+}
+function rondHit(q){ return rondOn() && Math.hypot(q.x - rond.x, q.y - rond.y) <= ROND.d/2; }
+function drawRond(g){
+  if (!rondOn()) return;
+  var B = rondBox(), e = extent(rond, B), v = rond.view;
+  g.save(); g.beginPath(); g.arc(rond.x, rond.y, B.w/2, 0, 2*Math.PI); g.clip();
+  g.fillStyle = '#000'; g.fillRect(B.x, B.y, B.w, B.h);   /* rond vide : noir, en attendant son image */
+  if (e) HQ.draw(g, rond.photo, B.x - e.ex*v.px, B.y - e.ey*v.py, e.iw*e.s, e.ih*e.s, B);   /* photo nette (voir HQ) */
+  g.restore();
+  g.save(); g.beginPath(); g.arc(rond.x, rond.y, ROND.d/2 - ROND.ring/2, 0, 2*Math.PI);
+  g.lineWidth = ROND.ring; g.strokeStyle = CFG.yellow; g.stroke(); g.restore();
+}
+/* glisser sur le rond : recadre son image ; avec Alt ou l'interrupteur « Déplacer le rond » (téléphone), le déplace.
+   Rond encore noir : rien à recadrer, glisser le déplace. */
+function rondMoves(alt){ return alt || $('rondMoveSw').checked || !rond.photo; }
+function syncRondUI(){
+  var has = !!rond.photo;
+  $('rondSet').hidden = split;
+  $('rondAdd').hidden = rond.on;
+  $('rondDel').hidden = $('rondTools').hidden = $('rondUrlRow').hidden = !rond.on;
+  $('rondZoomSl').hidden = !has;
+  $('rondPickTxt').textContent = has ? 'Changer l’image' : 'Importer une image';
+  $('rondZoom').value = rond.view.zoom*100; $('o_rzoom').textContent = Math.round(rond.view.zoom*100) + ' %';
+}
+/* message du rond : s'efface tout seul après 3 s */
+var rondSayT = null;
+function rondSay(msg, kind){ say(msg, kind, 'rondStatus'); clearTimeout(rondSayT); rondSayT = setTimeout(function(){ say('', '', 'rondStatus'); }, 3000); }
+function setRondPhoto(im){
+  rond.on = true; rond.photo = im; rond.view = freshView();
+  schedule(true);
+}
+function loadRond(blob){
+  if (!blob || !/^image\//.test(blob.type)) { rondSay("Ce fichier n'est pas une image.", 'err'); return; }
+  var im = new Image();
+  im.onload = function(){ setRondPhoto(im); rondSay('Image du rond chargée.', 'ok'); };
+  im.onerror = function(){ rondSay("Impossible de lire cette image.", 'err'); };
+  im.src = URL.createObjectURL(blob);
+}
+$('rondAdd').addEventListener('click', function(){ rond.on = true; schedule(true); });
+$('rondPick').addEventListener('click', function(){ $('rondFile').click(); });
+$('rondFile').addEventListener('change', function(){ if (this.files[0]) loadRond(this.files[0]); this.value = ''; });
+/* image du rond depuis un lien (même relais que la photo principale si le site bloque) */
+function loadRondUrl(){
+  var u = $('rondUrl').value.trim();
+  if (!/^https?:\/\//i.test(u)) { rondSay("Colle un lien qui commence par http:// ou https://", 'err'); return; }
+  say('Chargement…', '', 'rondStatus');
+  tryImage(u).catch(function(){ return tryImage('https://images.weserv.nl/?url=' + encodeURIComponent(u.replace(/^https?:\/\//i,''))); })
+  .then(function(im){ setRondPhoto(im); $('rondUrl').value = ''; rondSay('Image du rond chargée.', 'ok'); })
+  .catch(function(){ rondSay("Ce site refuse le chargement. Enregistre l'image, puis importe-la.", 'err'); });
+}
+$('rondUrlLoad').addEventListener('click', loadRondUrl);
+$('rondUrl').addEventListener('keydown', function(e){ if (e.key === 'Enter'){ e.preventDefault(); loadRondUrl(); } });
+/* Ctrl+V : va dans le rond quand on vient de toucher au rond (son bloc ou le rond sur l'aperçu),
+   sinon dans la photo principale comme avant */
+var rondTarget = false;
+document.addEventListener('pointerdown', function(e){
+  var t = e.target;
+  rondTarget = !!(t.closest && t.closest('#rondSet')) || (t === cv && rondHit(canvasXY(e)));
+}, true);
+document.addEventListener('focusin', function(e){ if (e.target.closest && e.target.closest('#rondSet')) rondTarget = true; });
+$('rondDel').addEventListener('click', function(){ rond = freshRond(); schedule(true); });
+$('rondZoom').addEventListener('input', function(){ if (rond.photo) zoomOn(rond, rondBox(), +this.value/100, rond.x, rond.y); });
+
+function extent(p, B){
+  p = p || P(); B = B || curBox();
+  if (!p.photo) return null;
+  var iw = p.photo.naturalWidth || p.photo.width, ih = p.photo.naturalHeight || p.photo.height;
+  var s = Math.max(B.w/iw, B.h/ih) * p.view.zoom;
+  return { ex: Math.max(0, iw*s - B.w), ey: Math.max(0, ih*s - B.h), s:s, iw:iw, ih:ih };
 }
 
 /* ---------- Texte principal : lecture de la zone (mots normaux / en gras) ---------- */
@@ -553,7 +725,7 @@ function readRuns(keepTrailing){
 }
 function fontFor(b){ return (b ? '800 ' : '500 ') + CFG.body.size + 'px ' + CFG.body.stack; }
 var mctx = mk(4,4).getContext('2d');
-function width(t, b){ mctx.font = fontFor(b); return mctx.measureText(t).width + t.length*CFG.body.track; }
+function width(t, b){ return ssMeasure(fontFor(b), t) + t.length*CFG.body.track; }   /* mesure à ×4 (voir ssLayer) */
 
 /* découpe en lignes : chaque ligne = liste de morceaux { t, b } */
 function layout(runs){
@@ -587,7 +759,7 @@ function labelFont(){ return CFG.label.style+' '+CFG.label.weight+' '+CFG.label.
 function copyFont(){ return '400 ' + CFG.copy.size + 'px ' + CFG.copy.stack; }
 function labelText(){ return ($('label').value || '').trim().toLocaleUpperCase('fr-FR'); }
 function copyText(){ return ($('copyr').value || '').trim(); }
-/* copyright : jusqu'à 3 lignes sur toute la largeur de l'image (20 px de marge de chaque côté),
+/* copyright : jusqu'à 2 lignes sur toute la largeur de l'image (20 px de marge de chaque côté),
    centrées ; la dernière ligne garde la ligne de base du PSD, les autres montent au-dessus */
 function copyLines(t){
   /* Entrée force un retour à la ligne ; une ligne trop longue passe à la ligne toute seule */
@@ -617,25 +789,146 @@ function copyWidth(t){
   mctx.font = copyFont();
   return mctx.measureText(t).width + Math.max(0, t.length-1) * CFG.copy.spacing;
 }
+/* copyrights du split : un par photo, 2 lignes max sur la largeur (vertical) ou la hauteur (horizontal) de sa photo */
+function splitLines(t, maxW){
+  var lines = [];
+  t.replace(/\r/g,'').split('\n').forEach(function(par){
+    var line = '';
+    par.split(/[ 	]+/).filter(Boolean).forEach(function(w){
+      var test = line ? line + ' ' + w : w;
+      if (line && copyWidth(test) > maxW){ lines.push(line); line = w; } else line = test;
+    });
+    lines.push(line);
+  });
+  return lines;
+}
+function splitCopyMaxW(n, o){ var b = splitBoxes(o)[n-1]; return ((o || orient) === 'v' ? b.w : b.h) - 2*SPLIT.copy.margin; }
+function splitCopyFits(n, t, o){
+  var maxW = splitCopyMaxW(n, o), L = splitLines(t.replace(/^\s+/, ''), maxW);
+  return L.length <= SPLIT.copy.maxLines && L.every(function(l){ return copyWidth(l) <= maxW; });
+}
+function drawCopyRow(g, l, cx, y){
+  var x = cx - copyWidth(l)/2;
+  for (var i=0;i<l.length;i++){ g.fillText(l[i], x, y); x += g.measureText(l[i]).width + CFG.copy.spacing; }
+}
+function drawSplitCopies(g){
+  var B = splitBoxes(), C = SPLIT.copy;
+  [1, 2].forEach(function(n){
+    var t = ($('cp' + n).value || '').trim(); if (!t) return;
+    var b = B[n-1], L = splitLines(t, splitCopyMaxW(n)), cnt = L.length;
+    g.save(); g.font = copyFont(); g.fillStyle = '#ffffff'; g.globalAlpha = CFG.copy.alpha;
+    if (orient === 'v'){
+      L.forEach(function(l, k){ drawCopyRow(g, l, b.x + b.w/2, CFG.copy.baseline - (cnt - 1 - k)*CFG.copy.pitch); });
+    } else {
+      g.translate(W - C.edge, b.y + b.h/2); g.rotate(-Math.PI/2);   /* lu de bas en haut, contre le bord droit */
+      L.forEach(function(l, k){ drawCopyRow(g, l, 0, -(cnt - 1 - k)*CFG.copy.pitch); });
+    }
+    g.restore();
+  });
+}
+
+/* ---------- Texte dessiné à ×4 puis réduit (même principe que News Décès) ----------
+   Mesuré sur des exports réels : sur Mac les lettres sortent plus grasses (+0,4 à +0,7 px par
+   trait) et Safari cale chaque lettre sur le pixel entier (décalages jusqu'à 1,5 px). En dessinant
+   le texte 4 fois plus grand (polices ×4, mesures ÷4) puis en le réduisant par moyenne de blocs
+   4×4 (calcul en JavaScript, identique partout), ces écarts sont divisés par 4. Seul le bloc texte
+   est agrandi, jamais toute l'image, et il n'est recalculé que si son contenu ou les polices
+   changent (pas au recadrage).
+   ssLayer(case, clé, x0, y0, x1, y1, peindre) : peindre(T) dessine en coordonnées de l'image avec
+   T.font(police CSS), T.color(couleur), T.fill(texte, x, y), T.stroke(…), T.measure(texte), T.at(x, y), T.ctx (faux contexte 2D) ; T.g = contexte ×4
+   (textAlign, globalAlpha… s'y règlent directement). Renvoie { cv, x, y } à poser avec ssDraw. */
+var SS = 4, ssGen = 0, ssCache = {};
+var ssBig = document.createElement('canvas'), ssBx = ssBig.getContext('2d', { willReadFrequently: true });
+var ssMc = document.createElement('canvas').getContext('2d');
+if (document.fonts){
+  /* une police qui finit de charger change le rendu sans changer le texte : on invalide les blocs */
+  document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', function(){ ssGen++; });
+  document.fonts.ready && document.fonts.ready.then(function(){ ssGen++; });
+}
+/* police CSS avec sa taille en px multipliée par SS */
+function ssFont(f){ return f.replace(/(\d+(?:\.\d+)?)px/, function(m, n){ return (n*SS) + 'px'; }); }
+/* largeur mesurée à ×4 puis ramenée à l'échelle 1 (Safari arrondit les avances au pixel) */
+function ssMeasure(font, t){ ssMc.font = ssFont(font); return ssMc.measureText(t).width/SS; }
+function ssLayer(slot, key, x0, y0, x1, y1, paint){
+  x0 = Math.floor(x0); y0 = Math.floor(y0); x1 = Math.ceil(x1); y1 = Math.ceil(y1);
+  key = ssGen + '|' + x0 + ',' + y0 + ',' + x1 + ',' + y1 + '|' + key;
+  var c = ssCache[slot] || (ssCache[slot] = { cv: document.createElement('canvas'), key: null });
+  if (c.key === key) return c;
+  var w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0), bw = w*SS, bh = h*SS;
+  ssBig.width = bw; ssBig.height = bh;   /* remet aussi le contexte à zéro */
+  var g = ssBx;
+  g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+  try { g.fontKerning = 'normal'; } catch(e){}
+  var T = {
+    g: g,
+    font: function(f){ g.font = ssFont(f); },
+    color: function(col){ g.fillStyle = col; },
+    fill: function(t, x, y){ g.fillText(t, (x - x0)*SS, (y - y0)*SS); },
+    stroke: function(t, x, y){ g.strokeText(t, (x - x0)*SS, (y - y0)*SS); },
+    measure: function(t){ return g.measureText(t).width/SS; },
+    at: function(x, y){ return [(x - x0)*SS, (y - y0)*SS]; }   /* point de l'image → canvas ×4 */
+  };
+  /* T.ctx imite un contexte 2D en coordonnées de l'image : les fonctions de dessin existantes
+     (fillText, measureText, font, letterSpacing, lineWidth…) s'y appliquent sans changement */
+  T.ctx = {
+    set font(f){ T.font(f); }, set fillStyle(c){ g.fillStyle = c; }, set strokeStyle(c){ g.strokeStyle = c; },
+    set globalAlpha(a){ g.globalAlpha = a; }, set globalCompositeOperation(o){ g.globalCompositeOperation = o; },
+    set textAlign(a){ g.textAlign = a; }, set textBaseline(b){ g.textBaseline = b; },
+    set lineWidth(w){ g.lineWidth = w*SS; }, set lineJoin(j){ g.lineJoin = j; },
+    set letterSpacing(v){ try { g.letterSpacing = (parseFloat(v)*SS) + 'px'; } catch(e){} },
+    set wordSpacing(v){ try { g.wordSpacing = (parseFloat(v)*SS) + 'px'; } catch(e){} },
+    fillText: T.fill, strokeText: T.stroke,
+    measureText: function(t){ return { width: T.measure(t) }; },
+    save: function(){ g.save(); }, restore: function(){ g.restore(); },
+    ssT: T   /* pour un dessin qui a besoin du vrai contexte ×4 (lettres étirées…) */
+  };
+  paint(T);
+  /* réduction ÷4 : moyenne des 16 pixels de chaque bloc, couleurs pondérées par leur opacité */
+  var src = g.getImageData(0, 0, bw, bh).data;
+  c.cv.width = w; c.cv.height = h;
+  var cx = c.cv.getContext('2d'), out = cx.createImageData(w, h), o = out.data, n = SS*SS, row = bw*4;
+  for (var y=0;y<h;y++){
+    for (var x=0;x<w;x++){
+      var a = 0, r = 0, gr = 0, bl = 0;
+      for (var dy=0;dy<SS;dy++){
+        var p = (y*SS + dy)*row + x*SS*4;
+        for (var dx=0;dx<SS;dx++, p+=4){
+          var al = src[p+3];
+          if (al){ a += al; r += src[p]*al; gr += src[p+1]*al; bl += src[p+2]*al; }
+        }
+      }
+      if (a){ var q = (y*w + x)*4; o[q] = r/a; o[q+1] = gr/a; o[q+2] = bl/a; o[q+3] = a/n; }   /* tableau « clamped » : arrondi au plus proche */
+    }
+  }
+  cx.putImageData(out, 0, 0);
+  ssBig.width = ssBig.height = 1;   /* libère la mémoire du grand canvas */
+  c.key = key; c.x = x0; c.y = y0;
+  return c;
+}
+/* pose le bloc : décalage entier, sans mise à l'échelle, pixels recopiés tels quels */
+function ssDraw(g, L){ g.drawImage(L.cv, L.x, L.y); }
 
 function drawText(){
   ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
   try { ctx.fontKerning = 'normal'; } catch(e){}
-  /* texte principal jaune, normal + gras */
-  ctx.fillStyle = CFG.yellow;
-  currentLayout.lines.forEach(function(line, k){
-    var x = CFG.body.left, y = CFG.body.firstBaseline + k*CFG.body.pitch;
-    line.forEach(function(p){
-      ctx.font = fontFor(p.b);
-      /* lettre par lettre pour l'approche ; chaque lettre est placée d'après la mesure du début du mot, le crénage est donc gardé */
-      if (p.t !== ' ') for (var i=0;i<p.t.length;i++) ctx.fillText(p.t[i], x + ctx.measureText(p.t.slice(0, i)).width + i*CFG.body.track, y);
-      x += width(p.t, p.b);
+  /* rubrique + texte principal jaune (normal + gras), dessinés à ×4 puis réduits (voir ssLayer) */
+  var lines = currentLayout.lines, lab = labelText();
+  var y1 = CFG.body.firstBaseline + Math.max(0, lines.length - 1)*CFG.body.pitch + 30;   /* +30 : bas des lettres */
+  ssDraw(ctx, ssLayer('texte', JSON.stringify(lines) + '|' + lab, 60, CFG.label.baseline - 60, 1020, y1, function(T){
+    T.color(CFG.yellow);
+    lines.forEach(function(line, k){
+      var x = CFG.body.left, y = CFG.body.firstBaseline + k*CFG.body.pitch;
+      line.forEach(function(p){
+        T.font(fontFor(p.b));
+        /* lettre par lettre pour l'approche ; chaque lettre est placée d'après la mesure du début du mot, le crénage est donc gardé */
+        if (p.t !== ' ') for (var i=0;i<p.t.length;i++) T.fill(p.t[i], x + T.measure(p.t.slice(0, i)) + i*CFG.body.track, y);
+        x += width(p.t, p.b);
+      });
     });
-  });
-  /* rubrique */
-  var lab = labelText();
-  if (lab){ ctx.font = labelFont(); ctx.fillStyle = CFG.label.color; ctx.fillText(lab, CFG.label.left, CFG.label.baseline); }
-  /* copyright : lettre par lettre pour l'espacement */
+    if (lab){ T.font(labelFont()); T.color(CFG.label.color); T.fill(lab, CFG.label.left, CFG.label.baseline); }
+  }));
+  /* copyright : lettre par lettre pour l'espacement (en split : un par photo) */
+  if (split){ drawSplitCopies(ctx); return; }
   var c = copyText();
   if (c){
     ctx.save();
@@ -649,11 +942,22 @@ function drawText(){
 function compose(){
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = '#000'; ctx.fillRect(0,0,W,H);
-  if (photo){
-    var e = extent();
-    HQ.draw(ctx, photo, -e.ex*view.px, -e.ey*view.py, e.iw*e.s, e.ih*e.s);   /* photo nette (voir HQ) */
+  if (split){
+    /* deux photos, chacune dans sa moitié, puis le filet jaune ; le cadre (et son ombre) passe par-dessus le tout */
+    var B = splitBoxes();
+    pics.forEach(function(p, i){
+      var b = B[i], e = extent(p, b); if (!e) return;
+      ctx.save(); ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h); ctx.clip();
+      HQ.draw(ctx, p.photo, b.x - e.ex*p.view.px, b.y - e.ey*p.view.py, e.iw*e.s, e.ih*e.s, b);   /* photo nette (voir HQ) */
+      ctx.restore();
+    });
+    ctx.fillStyle = CFG.yellow; ctx.fillRect(B[2].x, B[2].y, B[2].w, B[2].h);
+  } else if (pics[0].photo){
+    var p0 = pics[0], e = extent(p0, FULL);
+    HQ.draw(ctx, p0.photo, -e.ex*p0.view.px, -e.ey*p0.view.py, e.iw*e.s, e.ih*e.s);   /* photo nette (voir HQ) */
   }
   if (frameReady) ctx.drawImage(frame, 0, 0, W, H);
+  drawRond(ctx);   /* rond : au-dessus de l'ombre du cadre, sous le logo et les textes */
   if (logoReady) ctx.drawImage(logo, LOGO.x, LOGO.y);   /* logo ticket du PSD */
   drawText();
 }
@@ -778,7 +1082,7 @@ $('label').addEventListener('input', function(){
   okLabel = this.value; schedule();
 });
 $('copyr').addEventListener('input', function(){
-  if (!copyFits(this.value.replace(/^\s+/, ''))){ revert(this, okCopy); warn('Copyright : 3 lignes maximum, la dernière modification a été annulée.'); return; }
+  if (!copyFits(this.value.replace(/^\s+/, ''))){ revert(this, okCopy); warn('Copyright : 2 lignes maximum, la dernière modification a été annulée.'); return; }
   okCopy = this.value; schedule();
 });
 $('copySym').addEventListener('mousedown', function(e){ e.preventDefault(); });   /* garde le curseur dans le champ */
@@ -790,28 +1094,105 @@ $('copySym').addEventListener('click', function(){
   f.focus(); try { f.setSelectionRange(a + ins.length, a + ins.length); } catch(e){}
   f.dispatchEvent(new Event('input'));
 });
+/* copyrights des deux photos du split : 2 lignes maximum chacun */
+var okCp = { 1:'', 2:'' };
+[1, 2].forEach(function(n){
+  $('cp' + n).addEventListener('input', function(){
+    if (!splitCopyFits(n, this.value)){ revert(this, okCp[n]); warn('Copyright : 2 lignes maximum, la dernière modification a été annulée.'); return; }
+    okCp[n] = this.value; schedule();
+  });
+  $('cpSym' + n).addEventListener('mousedown', function(e){ e.preventDefault(); });
+  $('cpSym' + n).addEventListener('click', function(){
+    var f = $('cp' + n), v = f.value, a = f.selectionStart, b = f.selectionEnd;
+    if (document.activeElement !== f || a == null){ a = 0; b = 0; }
+    var ins = '©' + (v.charAt(b) === ' ' ? '' : ' ');
+    f.value = v.slice(0, a) + ins + v.slice(b);
+    f.focus(); try { f.setSelectionRange(a + ins.length, a + ins.length); } catch(e){}
+    f.dispatchEvent(new Event('input'));
+  });
+});
 
-/* ---------- Curseurs zoom / position ---------- */
+/* ---------- Splitscreen : fond 1 photo / 2 photos, sens, photo réglée ---------- */
+function halfNames(){ return orient === 'v' ? ['de gauche', 'de droite'] : ['du haut', 'du bas']; }
+function syncSplitUI(){
+  Array.prototype.forEach.call(document.querySelectorAll('#bgSw button'), function(b){ b.setAttribute('aria-pressed', String((b.dataset.b === '2') === split)); });
+  Array.prototype.forEach.call(document.querySelectorAll('#orientSw button'), function(b){ b.setAttribute('aria-pressed', String(b.dataset.o === orient)); });
+  $('orientSw').hidden = !split;
+  $('splitCps').hidden = !split; $('copyField').hidden = split;   /* split : un copyright par photo */
+  var nm = halfNames();
+  [1, 2].forEach(function(n){ $('cp' + n).placeholder = 'Copyright · photo ' + nm[n-1] + ' (2 lignes max)'; });
+  if (!split) tgt = 1;
+  $('imgLegend').textContent = split ? 'Image · photo ' + nm[tgt-1] : 'Image';
+  $('fold').querySelector('summary').textContent = split ? 'Cadrage · photo ' + nm[tgt-1] : 'Cadrage';
+  var z = splitBoxes()[tgt-1], hz = $('hzone').style;
+  hz.left = (z.x/W*100) + '%'; hz.top = (z.y/H*100) + '%'; hz.width = (z.w/W*100) + '%'; hz.height = (z.h/H*100) + '%';
+  $('hzone').hidden = !(split && zoneOn);
+  refreshPhotoUI(); syncRondUI();
+}
+function refreshPhotoUI(){
+  var any = anyPhoto();
+  $('drop').hidden = any; cv.classList.toggle('has-photo', !!P().photo);
+  ['copy','dlPng','dlJpg'].forEach(function(id){ $(id).disabled = !any; });
+}
+function setTarget(t){ t = split && t === 2 ? 2 : 1; if (t === tgt) return; tgt = t; syncSplitUI(); schedule(true); }
+/* le copyright de la photo seule et celui de la photo 1 du split sont le même : il suit le passage 1 photo ↔ split */
+function setSplit(on){
+  if (on === split) return;
+  if (on){
+    if (!splitCopyFits(1, $('copyr').value)){ warn('Copyright trop long pour une moitié de l’image : raccourcis-le d’abord.'); return; }
+    $('cp1').value = okCp[1] = $('copyr').value;
+  } else $('copyr').value = okCopy = $('cp1').value;
+  split = on; syncSplitUI(); schedule(true);
+}
+function setOrient(o){
+  if (!split || o === orient) return;
+  /* les copyrights doivent tenir dans le nouveau sens */
+  for (var n = 1; n <= 2; n++) if (!splitCopyFits(n, $('cp' + n).value, o)){ warn('Copyright de la photo ' + n + ' trop long pour le sens ' + (o === 'v' ? 'vertical' : 'horizontal') + ' : raccourcis-le d’abord.'); return; }
+  orient = o; syncSplitUI(); schedule(true);
+}
+Array.prototype.forEach.call(document.querySelectorAll('#bgSw button'), function(b){ b.addEventListener('click', function(){ setSplit(b.dataset.b === '2'); }); });
+Array.prototype.forEach.call(document.querySelectorAll('#orientSw button'), function(b){ b.addEventListener('click', function(){ setOrient(b.dataset.o); }); });
+/* la moitié sous le pointeur devient la photo réglée */
+function pickAt(x, y){
+  if (!split) return;
+  var b = splitBoxes()[1];
+  setTarget((orient === 'v' ? x >= b.x - SPLIT.line/2 : y >= b.y - SPLIT.line/2) ? 2 : 1);
+}
+/* cadre pointillé de la moitié réglée : visible pendant qu'on règle, caché dès qu'on clique ailleurs */
+var zoneOn = false;
+function showZone(on){ zoneOn = on; $('hzone').hidden = !(on && split); }
+document.addEventListener('pointerdown', function(e){
+  if (!zoneOn) return;
+  var t = e.target;
+  if (!(t.closest && (t.closest('#wrap') || t.closest('#fold') || t.closest('#bgSw') || t.closest('#orientSw')))) showZone(false);
+}, true);
+
+/* ---------- Curseurs zoom / position (photo réglée) ---------- */
 function syncSliders(){
+  var p = P(), view = p.view;
   $('zoom').value = view.zoom*100; $('px').value = view.px*100; $('py').value = view.py*100;
   $('o_zoom').textContent = Math.round(view.zoom*100) + ' %';
   $('o_px').textContent = Math.round(view.px*100); $('o_py').textContent = Math.round(view.py*100);
   var e = extent(), offX = !e || e.ex < 1, offY = !e || e.ey < 1;
   $('px').disabled = offX; $('slx').classList.toggle('off', offX);
   $('py').disabled = offY; $('sly').classList.toggle('off', offY);
-  $('zoom').disabled = !photo;
+  $('zoom').disabled = !p.photo;
+  syncRondUI();
 }
-$('zoom').addEventListener('input', function(){ if (photo) zoomAt(+this.value/100, W/2, H/2); });
-$('px').addEventListener('input', function(){ view.px = +this.value/100; schedule(true); });
-$('py').addEventListener('input', function(){ view.py = +this.value/100; schedule(true); });
-$('reset').addEventListener('click', function(){ view = { zoom:1, px:0.5, py:0.5 }; schedule(true); });
+$('zoom').addEventListener('input', function(){ if (P().photo){ var b = curBox(); zoomAt(+this.value/100, b.x + b.w/2, b.y + b.h/2); } });
+$('px').addEventListener('input', function(){ P().view.px = +this.value/100; schedule(true); });
+$('py').addEventListener('input', function(){ P().view.py = +this.value/100; schedule(true); });
+$('reset').addEventListener('click', function(){ P().view = freshView(); schedule(true); });
 
 /* ---------- Chargement de l'image ---------- */
 function say(msg, kind, el){ var e = $(el||'status'); e.textContent = msg||''; e.className = 'status' + (kind ? ' '+kind : ''); }
-function setPhoto(im, label){
-  photo = im; view = { zoom:1, px:0.5, py:0.5 };
-  $('drop').hidden = true; cv.classList.add('has-photo');
-  ['copy','dlPng','dlJpg'].forEach(function(id){ $(id).disabled = false; });
+/* which = 1 ou 2 (photo du split) ; par défaut la photo réglée */
+function setPhoto(im, label, which){
+  which = split ? (which || tgt) : 1;
+  pics[which-1] = { photo:im, view:freshView() };
+  if (split && which !== tgt){ tgt = which; syncSplitUI(); }
+  refreshPhotoUI();
+  if (split && label === 'Image chargée.') label = 'Photo ' + halfNames()[which-1] + ' chargée.';
   schedule(true); say(label || 'Image chargée.', 'ok');
 }
 function loadBlob(blob, label){
@@ -848,6 +1229,13 @@ var wrapEl = $('wrap');
 ['dragenter','dragover'].forEach(function(t){ document.addEventListener(t, function(e){ e.preventDefault(); wrapEl.classList.add('over'); }); });
 ['dragleave','drop'].forEach(function(t){ document.addEventListener(t, function(e){ e.preventDefault(); if (t==='drop' || !e.relatedTarget) wrapEl.classList.remove('over'); }); });
 document.addEventListener('drop', function(e){
+  /* image lâchée sur le rond : elle remplace l'image du rond */
+  if (wrapEl.contains(e.target) && rondHit(canvasXY(e))){
+    var fr = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (fr){ loadRond(fr); return; }
+  }
+  /* split : une image lâchée sur une moitié de l'aperçu va dans cette moitié */
+  if (split && wrapEl.contains(e.target)){ var q = canvasXY(e); pickAt(q.x, q.y); }
   var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
   if (f) { loadBlob(f, 'Image chargée.'); return; }
   var uri = e.dataTransfer && (e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain'));
@@ -855,40 +1243,81 @@ document.addEventListener('drop', function(e){
 });
 document.addEventListener('paste', function(e){
   var items = (e.clipboardData && e.clipboardData.items) || [];
+  if (rondTarget && rondOn()){   /* collage destiné au rond (voir rondTarget) */
+    for (var j=0;j<items.length;j++){
+      if (items[j].kind==='file' && /^image\//.test(items[j].type)){ loadRond(items[j].getAsFile()); e.preventDefault(); return; }
+    }
+    if (document.activeElement === $('rondUrl')) return;   /* lien collé dans son champ : saisie normale */
+    var rt = e.clipboardData && e.clipboardData.getData('text');
+    if (rt && /^https?:\/\/\S+$/i.test(rt.trim())){ $('rondUrl').value = rt.trim(); loadRondUrl(); e.preventDefault(); }
+    return;
+  }
   for (var i=0;i<items.length;i++){
     if (items[i].kind==='file' && /^image\//.test(items[i].type)){ loadBlob(items[i].getAsFile(), 'Image collée.'); e.preventDefault(); return; }
   }
   var a = document.activeElement;
-  if (a && /^(label|main|copyr|fname|url)$/.test(a.id)) return;
+  if (a && /^(label|main|copyr|cp1|cp2|fname|url|rondUrl)$/.test(a.id)) return;
   var t = e.clipboardData && e.clipboardData.getData('text');
   if (t && /^https?:\/\/\S+$/i.test(t.trim())){ $('url').value = t.trim(); loadUrl(); }
 });
 
-/* ---------- Recadrage : glisser, molette, deux doigts ---------- */
-function zoomAt(newZoom, cx, cy){
-  var e0 = extent(); if (!e0) return;
-  var u = (cx + e0.ex*view.px) / e0.s, v = (cy + e0.ey*view.py) / e0.s;
+/* ---------- Recadrage : glisser, molette, deux doigts (photo réglée, dans sa zone en split) ---------- */
+/* cx, cy : point fixe du zoom, en pixels de l'image */
+function zoomAt(newZoom, cx, cy){ zoomOn(P(), curBox(), newZoom, cx, cy); }
+/* même zoom pour une image quelconque (photo réglée ou image du rond) dans sa zone B */
+function zoomOn(p, B, newZoom, cx, cy){
+  var view = p.view, e0 = extent(p, B); if (!e0) return;
+  var lx = cx - B.x, ly = cy - B.y;
+  var u = (lx + e0.ex*view.px) / e0.s, v = (ly + e0.ey*view.py) / e0.s;
   view.zoom = clamp(newZoom, 1, 4);
-  var e1 = extent();
-  view.px = e1.ex >= 1 ? clamp((u*e1.s - cx)/e1.ex, 0, 1) : 0.5;
-  view.py = e1.ey >= 1 ? clamp((v*e1.s - cy)/e1.ey, 0, 1) : 0.5;
+  var e1 = extent(p, B);
+  view.px = e1.ex >= 1 ? clamp((u*e1.s - lx)/e1.ex, 0, 1) : 0.5;
+  view.py = e1.ey >= 1 ? clamp((v*e1.s - ly)/e1.ey, 0, 1) : 0.5;
   schedule(true);
 }
+function canvasXY(e){ var r = cv.getBoundingClientRect(), k = W / r.width; return { x:(e.clientX - r.left)*k, y:(e.clientY - r.top)*k }; }
 var pts = {}, gest = null;
+/* rond : glisser = recadrer son image, Alt + glisser (ou interrupteur) = le déplacer (prioritaire sur la photo quand on le touche) */
+var rg = null;
 function startGesture(){
-  var ids = Object.keys(pts), e = extent(); if (!e || !ids.length){ gest = null; return; }
+  var ids = Object.keys(pts), view = P().view, e = extent(); if (!e || !ids.length){ gest = null; return; }
   var a = pts[ids[0]], b = pts[ids[1]];
   gest = { n:ids.length, px:view.px, py:view.py, zoom:view.zoom, e:e,
            x:b ? (a.x+b.x)/2 : a.x, y:b ? (a.y+b.y)/2 : a.y, dist:b ? Math.hypot(a.x-b.x, a.y-b.y) : 0 };
 }
 cv.addEventListener('pointerdown', function(e){
-  if (!photo) return; pts[e.pointerId] = { x:e.clientX, y:e.clientY };
+  if (rg) return;
+  if (!Object.keys(pts).length){
+    var q0 = canvasXY(e);
+    if (rondHit(q0)){
+      rg = { id:e.pointerId, move:rondMoves(e.altKey), x:q0.x, y:q0.y, rx:rond.x, ry:rond.y, px:rond.view.px, py:rond.view.py, e:extent(rond, rondBox()) };
+      try { cv.setPointerCapture(e.pointerId); } catch(err){}
+      cv.classList.add('dragging');
+      return;
+    }
+  }
+  if (split && !Object.keys(pts).length){ var q = canvasXY(e); pickAt(q.x, q.y); showZone(true); }   /* split : la moitié touchée devient la photo réglée */
+  if (!P().photo) return; pts[e.pointerId] = { x:e.clientX, y:e.clientY };
   cv.setPointerCapture && cv.setPointerCapture(e.pointerId); cv.classList.add('dragging'); startGesture();
 });
 cv.addEventListener('pointermove', function(e){
+  if (rg){
+    if (e.pointerId !== rg.id) return;
+    var q = canvasXY(e);
+    if (!rg.move){
+      if (rg.e.ex >= 1) rond.view.px = clamp(rg.px - (q.x - rg.x)/rg.e.ex, 0, 1);
+      if (rg.e.ey >= 1) rond.view.py = clamp(rg.py - (q.y - rg.y)/rg.e.ey, 0, 1);
+      schedule(true);
+    } else rondMove(rg.rx + q.x - rg.x, rg.ry + q.y - rg.y);
+    return;
+  }
+  if (!gest){   /* curseur au survol du rond : main (recadrer) ou flèches (déplacer) */
+    cv.classList.toggle('on-rond', rondHit(canvasXY(e)));
+    cv.classList.toggle('move-rond', rondMoves(e.altKey));
+  }
   if (!gest || !pts[e.pointerId]) return;
   pts[e.pointerId] = { x:e.clientX, y:e.clientY };
-  var ids = Object.keys(pts), r = cv.getBoundingClientRect(), k = W / r.width, a = pts[ids[0]], b = pts[ids[1]];
+  var view = P().view, ids = Object.keys(pts), r = cv.getBoundingClientRect(), k = W / r.width, a = pts[ids[0]], b = pts[ids[1]];
   if (ids.length >= 2 && gest.n >= 2 && gest.dist > 0){
     view.px = gest.px; view.py = gest.py; view.zoom = gest.zoom;
     var d = Math.hypot(a.x-b.x, a.y-b.y), mx = (a.x+b.x)/2, my = (a.y+b.y)/2;
@@ -903,12 +1332,14 @@ cv.addEventListener('pointermove', function(e){
     schedule(true);
   }
 });
-function endPtr(e){ delete pts[e.pointerId]; if (!Object.keys(pts).length){ cv.classList.remove('dragging'); gest = null; } else startGesture(); }
+function endPtr(e){ if (rg && e.pointerId === rg.id){ rg = null; cv.classList.remove('dragging'); return; } delete pts[e.pointerId]; if (!Object.keys(pts).length){ cv.classList.remove('dragging'); gest = null; } else startGesture(); }
 cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
 cv.addEventListener('wheel', function(e){
-  if (!photo) return; e.preventDefault();
-  var r = cv.getBoundingClientRect(), k = W / r.width, dy = e.deltaMode === 1 ? e.deltaY*16 : e.deltaY;
-  zoomAt(view.zoom * Math.exp(-dy*0.0015), (e.clientX - r.left)*k, (e.clientY - r.top)*k);
+  var q = canvasXY(e), dy = e.deltaMode === 1 ? e.deltaY*16 : e.deltaY;
+  if (rondHit(q)){ e.preventDefault(); zoomOn(rond, rondBox(), rond.view.zoom * Math.exp(-dy*0.0015), q.x, q.y); return; }   /* molette sur le rond : zoom de son image */
+  if (split){ pickAt(q.x, q.y); showZone(true); }
+  if (!P().photo) return; e.preventDefault();
+  zoomAt(P().view.zoom * Math.exp(-dy*0.0015), q.x, q.y);
 }, { passive:false });
 
 /* ---------- Export ---------- */
@@ -947,7 +1378,7 @@ if (document.fonts && document.fonts.load){
   document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', rebuild);
 }
 $('fprev').textContent = fileName('jpg');
-syncSliders(); rebuild();
+syncSplitUI(); syncSliders(); rebuild();
 /* ---------- Mobile : barre compacte quand le grand aperçu sort de l'écran ----------
    En haut de page : grand aperçu et recadrage (inchangés). Plus bas : une barre fixe avec la miniature. */
 var mini = $('mini'), miniCx = $('miniCv').getContext('2d'), miniOn = false;
@@ -967,7 +1398,7 @@ if ('IntersectionObserver' in window){
   }, { threshold:[0, 0.35, 0.7, 1] }).observe($('wrap'));
 }
 
-window.__gen = { HQ:HQ, rebuild:rebuild, setPhoto:setPhoto, cv:cv, layout:function(){ return currentLayout; }, fileName:fileName };
+window.__gen = { HQ:HQ, rebuild:rebuild, setPhoto:setPhoto, setSplit:setSplit, setOrient:setOrient, setTarget:setTarget, splitBoxes:splitBoxes, pics:function(){ return pics; }, cv:cv, layout:function(){ return currentLayout; }, fileName:fileName, setRond:setRondPhoto, rond:function(){ return rond; }, ROND:ROND };
 
 /* ---------- Annuler / rétablir : Ctrl+Z et Ctrl+Maj+Z (50 actions), comme les carrousels ----------
    Un état = textes + photo + recadrage (+ réglages propres à la page, voir UNDO).
@@ -975,22 +1406,28 @@ window.__gen = { HQ:HQ, rebuild:rebuild, setPhoto:setPhoto, cv:cv, layout:functi
    d'avant part dans l'historique. Une même saisie dans un champ, un même glisser ou une même
    série de coups de molette ne font qu'une action. Le nom du fichier et le lien gardent
    l'annulation normale du navigateur. */
-var UNDO = { fields:['label','main','copyr'], selects:[], exportIds:['copy','dlPng','dlJpg'] };
+var UNDO = { fields:['label','main','copyr','cp1','cp2'], selects:[], exportIds:['copy','dlPng','dlJpg'] };
 var undoS = [], redoS = [], HMAX = 50, editKey = null, lastSt = null, checkQ = false, gestN = 0, wheelT = null, uniq = 0;
 function stOf(){
   var t = {};
   UNDO.fields.forEach(function(id){ var el = $(id); t[id] = el.isContentEditable ? el.innerHTML : el.value; });
   UNDO.selects.forEach(function(id){ t[id] = $(id).value; });
-  return { t:t, photo:photo, view:{ zoom:view.zoom, px:view.px, py:view.py } };
+  /* + fond 1 / 2 photos, sens du split, photos et recadrages */
+  return { t:t, split:split, orient:orient, pics:pics.map(function(p){ return { photo:p.photo, view:{ zoom:p.view.zoom, px:p.view.px, py:p.view.py } }; }),
+           rond:{ on:rond.on, photo:rond.photo, view:{ zoom:rond.view.zoom, px:rond.view.px, py:rond.view.py }, x:rond.x, y:rond.y } };
 }
 function sameSt(a, b){
-  if (a.photo !== b.photo || a.view.zoom !== b.view.zoom || a.view.px !== b.view.px || a.view.py !== b.view.py) return false;
+  if (a.split !== b.split || a.orient !== b.orient) return false;
+  var ra = a.rond || freshRond(), rb = b.rond || freshRond();
+  if (!!ra.on !== !!rb.on || ra.photo !== rb.photo || ra.x !== rb.x || ra.y !== rb.y || ra.view.zoom !== rb.view.zoom || ra.view.px !== rb.view.px || ra.view.py !== rb.view.py) return false;
+  for (var i=0;i<2;i++){ var p = a.pics[i], q = b.pics[i];
+    if (p.photo !== q.photo || p.view.zoom !== q.view.zoom || p.view.px !== q.view.px || p.view.py !== q.view.py) return false; }
   for (var k in a.t) if (a.t[k] !== b.t[k]) return false;
   return true;
 }
 /* à quelle action rattacher la modification en cours */
 function keyNow(){
-  if (gest || Object.keys(pts).length) return 'geste' + gestN;
+  if (gest || rg || Object.keys(pts).length) return 'geste' + gestN;
   if (wheelT) return 'molette';
   var a = document.activeElement;
   if (a && a.id && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return a.id;
@@ -1017,9 +1454,11 @@ cv.addEventListener('wheel', function(){
 }, { capture:true, passive:true });
 /* une image remplacée par sa version définitive (ex. conversion CMJN) n'est pas une action */
 function undoSwapPhoto(a, b){
-  [undoS, redoS, [lastSt]].forEach(function(list){ list.forEach(function(st){ if (st && st.photo === a) st.photo = b; }); });
+  [undoS, redoS, [lastSt]].forEach(function(list){ list.forEach(function(st){ if (st) st.pics.forEach(function(p){ if (p.photo === a) p.photo = b; }); }); });
 }
 function applySt(st){
+  split = st.split; orient = st.orient;   /* avant les champs : les copyrights se contrôlent dans le bon sens */
+  if (!split) tgt = 1;
   UNDO.fields.forEach(function(id){
     var el = $(id), v = st.t[id], cur = el.isContentEditable ? el.innerHTML : el.value;
     if (cur === v) return;
@@ -1027,12 +1466,10 @@ function applySt(st){
     el.dispatchEvent(new Event('input', { bubbles:true }));   /* même chemin qu'une saisie */
   });
   UNDO.selects.forEach(function(id){ var el = $(id); if (el.value !== st.t[id]){ el.value = st.t[id]; el.dispatchEvent(new Event('change', { bubbles:true })); } });
-  if (st.photo !== photo){
-    photo = st.photo;
-    $('drop').hidden = !!photo; cv.classList.toggle('has-photo', !!photo);
-    UNDO.exportIds.forEach(function(id){ $(id).disabled = !photo; });
-  }
-  view = { zoom:st.view.zoom, px:st.view.px, py:st.view.py };
+  pics = st.pics.map(function(p){ return { photo:p.photo, view:{ zoom:p.view.zoom, px:p.view.px, py:p.view.py } }; });
+  var r = st.rond;   /* absent d'une mémoire enregistrée avant l'ajout du rond */
+  rond = r ? { on:r.on === undefined ? !!r.photo : !!r.on, photo:r.photo || null, view:{ zoom:r.view.zoom, px:r.view.px, py:r.view.py }, x:r.x, y:r.y } : freshRond();
+  syncSplitUI();
   if (UNDO.after) UNDO.after();
   schedule(true);
   lastSt = stOf(); editKey = null;
@@ -1056,6 +1493,137 @@ document.addEventListener('keydown', function(e){
   if (e.shiftKey) redo(); else undo();
 }, true);
 lastSt = stOf();
+
+/* ---------- Mémoire du dernier visuel + bouton « Nouveau » (comme les carrousels) ----------
+   Le dernier état (textes, photo(s), recadrage, nom du fichier) est gardé dans ce navigateur
+   (IndexedDB, sur ce PC) et repris à l'ouverture de la page. Les photos sont gardées telles
+   qu'elles ont été chargées (fichier d'origine) ; celles qui viennent d'un lien ou d'une
+   conversion sont gardées en JPG 92 %. « Nouveau » remet le modèle de départ (Ctrl+Z pour revenir).
+   S'appuie sur l'état de l'annulation (stOf / applySt / sameSt) : rien d'autre à tenir à jour. */
+var MEMO_APP = 'AC_NEWS_STATIQUE';
+var memoNameIds = ['fname','fsuf'].filter(function(id){ return !!$(id); });
+function memoNames(){ var o = {}; memoNameIds.forEach(function(id){ o[id] = $(id).value; }); return o; }
+function memoSetNames(o){
+  memoNameIds.forEach(function(id){
+    var el = $(id); if (!o || typeof o[id] !== 'string' || el.value === o[id]) return;
+    el.value = o[id]; el.dispatchEvent(new Event('input', { bubbles:true }));   /* met à jour l'aperçu du nom */
+  });
+}
+var memoStart = stOf(), memoNames0 = memoNames();
+/* signature de la forme de l'état : une mémoire d'une ancienne version de la page n'est pas reprise */
+var MEMO_SIG = Object.keys(memoStart).filter(function(k){ return k !== 'rond'; }).join(',')   /* sans « rond » : une mémoire d'avant le rond reste reprise */ + '|' + Object.keys(memoStart.t).join(',');
+function memoIsPic(v){ return v instanceof HTMLImageElement || v instanceof HTMLCanvasElement || (typeof ImageBitmap !== 'undefined' && v instanceof ImageBitmap); }
+var memoBlobs = new WeakMap();
+function memoPicBlob(im){
+  if (memoBlobs.has(im)) return memoBlobs.get(im);
+  var src = im.currentSrc || im.src || '';
+  var p = (/^(blob|data):/.test(src) ? fetch(src).then(function(r){ return r.blob(); }) : Promise.reject(new Error('src')))
+    .catch(function(){
+      return new Promise(function(res, rej){
+        var iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, k = Math.min(1, 4096 / Math.max(iw, ih));
+        var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(iw*k)); c.height = Math.max(1, Math.round(ih*k));
+        var g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+        g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height);
+        try { c.toBlob(function(b){ b ? res(b) : rej(new Error('blob')); }, 'image/jpeg', 0.92); } catch(e){ rej(e); }
+      });
+    });
+  memoBlobs.set(im, p); return p;
+}
+function memoPack(st){
+  var jobs = [];
+  function walk(v){
+    if (memoIsPic(v)){ var o = { pic:null }; jobs.push(memoPicBlob(v).then(function(b){ o.pic = b; }, function(){})); return o; }
+    if (!v || typeof v !== 'object') return v;
+    var r = Array.isArray(v) ? [] : {};
+    for (var k in v) r[k] = walk(v[k]);
+    return r;
+  }
+  var out = walk(st);
+  return Promise.all(jobs).then(function(){ return out; });
+}
+function memoUnpack(st){
+  var jobs = [];
+  function walk(v){
+    if (!v || typeof v !== 'object') return v;
+    if ('pic' in v && Object.keys(v).length === 1){
+      var box = { im:null };
+      if (v.pic) jobs.push(new Promise(function(res){
+        var im = new Image();
+        im.onload = function(){ memoBlobs.set(im, Promise.resolve(v.pic)); box.im = im; res(); };
+        im.onerror = function(){ res(); };
+        im.src = URL.createObjectURL(v.pic);
+      }));
+      return box;
+    }
+    var r = Array.isArray(v) ? [] : {};
+    for (var k in v) r[k] = walk(v[k]);
+    return r;
+  }
+  function fix(v){   /* remplace les boîtes { im } par les images chargées */
+    if (!v || typeof v !== 'object') return v;
+    if ('im' in v && Object.keys(v).length === 1) return v.im;
+    for (var k in v) v[k] = fix(v[k]);
+    return v;
+  }
+  var out = walk(st);
+  return Promise.all(jobs).then(function(){ return fix(out); });
+}
+function memoDb(){
+  return new Promise(function(res, rej){
+    try {
+      var r = indexedDB.open(MEMO_APP, 1);
+      r.onupgradeneeded = function(){ r.result.createObjectStore('s'); };
+      r.onsuccess = function(){ res(r.result); }; r.onerror = function(){ rej(r.error); };
+    } catch(e){ rej(e); }
+  });
+}
+function memoDo(mode, fn){
+  return memoDb().then(function(d){ return new Promise(function(res, rej){
+    var t = d.transaction('s', mode), q = fn(t.objectStore('s'));
+    t.oncomplete = function(){ res(q && q.result); }; t.onerror = function(){ rej(t.error); };
+  }); });
+}
+/* sauvegarde automatique, 1 s après la dernière modification, seulement si quelque chose a changé */
+var memoRestoring = true, memoT = null, memoLast = null;
+function memoSame(a, b){
+  if (!a || !b || !sameSt(a.st, b.st)) return false;
+  for (var k in a.names) if (a.names[k] !== b.names[k]) return false;
+  return true;
+}
+function memoQueue(){
+  if (memoRestoring) return;
+  clearTimeout(memoT);
+  memoT = setTimeout(function(){
+    var now = { st:stOf(), names:memoNames() };
+    if (memoSame(now, memoLast)) return;
+    memoLast = now;
+    memoPack(now.st).then(function(p){
+      return memoDo('readwrite', function(s){ return s.put({ app:MEMO_APP, sig:MEMO_SIG, st:p, names:now.names }, 'last'); });
+    }).catch(function(){});
+  }, 1000);
+}
+var scheduleSansMemo = schedule;
+schedule = function(p){ scheduleSansMemo(p); memoQueue(); };
+memoNameIds.forEach(function(id){ $(id).addEventListener('input', memoQueue); });
+var memoSayT = null;
+function memoSay(msg){ say(msg, 'ok', 'status3'); clearTimeout(memoSayT); memoSayT = setTimeout(function(){ say('', '', 'status3'); }, 6000); }
+/* « Nouveau » : remet le modèle de départ (textes, sans photo) ; Ctrl+Z pour revenir en arrière */
+$('newProj').addEventListener('click', function(){
+  blurField(); check(); editKey = null;
+  undoS.push(stOf()); if (undoS.length > HMAX) undoS.shift(); redoS.length = 0;
+  applySt(memoStart); memoSetNames(memoNames0);
+  memoSay('Nouveau visuel. Ctrl+Z pour revenir en arrière.');
+});
+/* reprend le travail laissé dans ce navigateur */
+memoDo('readonly', function(s){ return s.get('last'); }).then(function(d){
+  if (!d || d.app !== MEMO_APP || d.sig !== MEMO_SIG || !d.st) return;
+  return memoUnpack(d.st).then(function(st){
+    applySt(st); memoSetNames(d.names);
+    undoS.length = 0; redoS.length = 0; lastSt = stOf(); editKey = null;
+    memoLast = { st:stOf(), names:memoNames() };
+    memoSay('Travail précédent retrouvé. « Nouveau » pour repartir du modèle.');
+  });
+}).catch(function(){}).then(function(){ memoRestoring = false; });
 })();
 </script>
 <script>
@@ -1064,7 +1632,7 @@ lastSt = stOf();
   'use strict';
   var btn = document.getElementById('clearTxt'); if (!btn) return;
   btn.addEventListener('click', function(){
-    ['label','main','copyr'].forEach(function(id){
+    ['label','main','copyr','cp1','cp2'].forEach(function(id){
       var el = document.getElementById(id); if (!el) return;
       if (el.isContentEditable) el.innerHTML = ''; else el.value = '';
       el.dispatchEvent(new Event('input', { bubbles:true }));   /* même chemin qu'une saisie : contrôle, aperçu, redessin */
